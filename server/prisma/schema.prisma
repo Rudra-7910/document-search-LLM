@@ -1,74 +1,247 @@
-
-generator client {
-  provider            = "prisma-client"
-  output              = "../src/generated/prisma"
-  moduleFormat        = "esm"
-  importFileExtension = "js"
-}
-
+// Prisma Schema for PostgreSQL
 datasource db {
   provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum SourceType {
+  YOUTUBE
+  PDF
+  WEBPAGE
+  TEXT
+  MARKDOWN
+  WORD
+  POWERPOINT
+  SRT
+  VTT
+}
+
+enum IndexingStatus {
+  UPLOADING
+  INDEXING
+  READY
+  ERROR
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
 }
 
 model User {
-  id            String    @id
+  id              String        @id @default(uuid())
+  authSubject     String?       @unique @map("supabaseSubject")
+  email           String        @unique
+  name            String
+  avatar          String?
+  provider        String        @default("google")
+  providerId      String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  memberships     Membership[]
+  settings        UserSettings?
+
+  @@map("users")
+}
+
+model Workspace {
+  id            String         @id @default(uuid())
   name          String
-  email         String
-  emailVerified Boolean   @default(false)
-  image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  sessions      Session[]
-  accounts      Account[]
+  slug          String         @unique
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  memberships   Membership[]
+  notebooks     Notebook[]
+  conversations Conversation[]
+  sources       Source[]
 
-  @@unique([email])
-  @@map("user")
+  @@map("workspaces")
 }
 
-model Session {
-  id        String   @id
-  expiresAt DateTime
-  token     String
+model Membership {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  role        String    @default("OWNER")
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, workspaceId])
+  @@map("memberships")
+}
+
+model UserSettings {
+  id                   String  @id @default(uuid())
+  userId               String  @unique
+  user                 User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme                String  @default("light")
+  notificationsEnabled Boolean @default(true)
+
+  @@map("user_settings")
+}
+
+model Notebook {
+  id            String         @id @default(uuid())
+  title         String
+  color         String         @default("indigo")
+  icon          String         @default("book")
+  description   String?
+  workspaceId   String
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId        String
+  archivedAt    DateTime?
+  favoritedAt   DateTime?
+  deletedAt     DateTime?
+  sources       Source[]
+  conversations Conversation[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([workspaceId, updatedAt])
+  @@map("notebooks")
+}
+
+model Source {
+  id               String         @id @default(uuid())
+  notebookId       String
+  notebook         Notebook       @relation(fields: [notebookId], references: [id], onDelete: Cascade)
+  workspaceId      String
+  workspace        Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  type             SourceType
+  title            String
+  url              String?
+  s3Key            String?
+  contentType      String?
+  sizeBytes        Int?
+  checksum         String?
+  status           IndexingStatus @default(UPLOADING)
+  stage            String         @default("queued")
+  indexingProgress Int            @default(0)
+  errorMessage     String?
+  rawContent       String?        @db.Text
+  metadataJson     Json?
+  pageCount        Int?
+  durationSeconds  Int?
+  deletedAt        DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  jobs             IngestionJob[]
+  chunks           SourceChunk[]
+
+  @@index([workspaceId, notebookId])
+  @@index([workspaceId, status])
+  @@map("sources")
+}
+
+model SourceChunk {
+  id              String   @id @default(uuid())
+  sourceId        String
+  source          Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  workspaceId     String
+  notebookId      String
+  text            String   @db.Text
+  textHash        String
+  chunkIndex      Int      @default(0)
+  pageNumber      Int?
+  startSeconds    Int?
+  charOffsetStart Int?
+  charOffsetEnd   Int?
+  qdrantPointId   String   @unique
+  embeddingModel  String?
+  createdAt       DateTime @default(now())
+
+  @@index([sourceId])
+  @@index([workspaceId, notebookId])
+  @@map("source_chunks")
+}
+
+model IngestionJob {
+  id            String           @id @default(uuid())
+  sourceId      String
+  source        Source           @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  status        String           @default("queued")
+  stage         String           @default("queued")
+  progress      Int              @default(0)
+  failureCode   String?
+  failureDetail String?
+  attempts      Int              @default(0)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  events        IngestionEvent[]
+
+  @@map("ingestion_jobs")
+}
+
+model IngestionEvent {
+  id        String       @id @default(uuid())
+  jobId     String
+  job       IngestionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  stage     String
+  message   String
+  createdAt DateTime     @default(now())
+
+  @@map("ingestion_events")
+}
+
+model Conversation {
+  id          String    @id @default(uuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  notebookId  String
+  notebook    Notebook  @relation(fields: [notebookId], references: [id], onDelete: Cascade)
+  title       String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  messages    Message[]
+
+  @@index([workspaceId, notebookId])
+  @@map("conversations")
+}
+
+model Message {
+  id             String            @id @default(uuid())
+  conversationId String
+  conversation   Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           MessageRole
+  content        String
+  sources        Json?
+  citations      MessageCitation[]
+  generations    Generation[]
+  createdAt      DateTime          @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model MessageCitation {
+  id        String   @id @default(uuid())
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  sourceId  String?
+  chunkId   String?
+  title     String
+  snippet   String
+  page      Int?
+  score     Float?
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  ipAddress String?
-  userAgent String?
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([token])
-  @@index([userId])
-  @@map("session")
+  @@map("message_citations")
 }
 
-model Account {
-  id                    String    @id
-  accountId             String
-  providerId            String
-  userId                String
-  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accessToken           String?
-  refreshToken          String?
-  idToken               String?
-  accessTokenExpiresAt  DateTime?
-  refreshTokenExpiresAt DateTime?
-  scope                 String?
-  password              String?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+model Generation {
+  id               String   @id @default(uuid())
+  messageId        String
+  message          Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  model            String
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  latencyMs        Int      @default(0)
+  createdAt        DateTime @default(now())
 
-  @@index([userId])
-  @@map("account")
-}
-
-model Verification {
-  id         String   @id
-  identifier String
-  value      String
-  expiresAt  DateTime
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  @@index([identifier])
-  @@map("verification")
+  @@map("generations")
 }
