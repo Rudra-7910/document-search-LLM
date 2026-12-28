@@ -8,6 +8,7 @@ declare module "express-serve-static-core" {
   interface Request {
     session?: Session;
   }
+}
 
 export async function requireAuth(req: Request, res: Response, next: NextFunction):Promise<void> {
   const session: Session | null = await auth.api.getSession({headers: fromNodeHeaders(req.headers)})
@@ -18,3 +19,4 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   req.session= session;
   next();
 }
+
