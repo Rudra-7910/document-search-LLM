@@ -1,9 +1,11 @@
 import express from "express";
 import { auth } from "./lib/auth.js";
 import { toNodeHandler } from "better-auth/node";
+import workspaceRoutes from "./routes/workspace.routes.js";
 
 const app = express();
 app.all('/api/auth/{*any}', toNodeHandler(auth));
+app.use("/api/workspaces", workspaceRoutes);
 
 app.get("/", (req, res) => {
   res.send("Hello, World!");
