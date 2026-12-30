@@ -3,6 +3,7 @@ datasource db {
   provider = "postgresql"
 }
 
+// I generate the Prisma client here so db.ts can import it.
 generator client {
   provider            = "prisma-client"
   output              = "../src/generated/prisma"
@@ -10,6 +11,7 @@ generator client {
   importFileExtension = "js"
 }
 
+// I list the kinds of material a notebook can store.
 enum SourceType {
   YOUTUBE
   PDF
@@ -22,6 +24,7 @@ enum SourceType {
   VTT
 }
 
+// I track whether a source is still being processed, ready to search or in error.
 enum IndexingStatus {
   UPLOADING
   INDEXING
@@ -29,27 +32,80 @@ enum IndexingStatus {
   ERROR
 }
 
+// I use the role to tell user messages and assistant replies apart.
 enum MessageRole {
   USER
   ASSISTANT
 }
 
+// I link each user to their logins, workspace memberships and settings.
 model User {
-  id              String        @id @default(uuid())
-  authSubject     String?       @unique @map("supabaseSubject")
-  email           String        @unique
-  name            String
-  avatar          String?
-  provider        String        @default("google")
-  providerId      String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  memberships     Membership[]
-  settings        UserSettings?
+  id            String        @id @default(uuid())
+  name          String
+  email         String        @unique
+  emailVerified Boolean       @default(false)
+  image         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  memberships   Membership[]
+  settings      UserSettings?
 
-  @@map("users")
+  @@map("user")
 }
 
+// Better Auth uses the token to find the logged-in user and check when the session expires.
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+// I link a sign-in provider like Google to the user's account in this app.
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+// Better Auth stores verification values and their expiration times here.
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// I group notebooks, sources and conversations under one workspace.
 model Workspace {
   id            String         @id @default(uuid())
   name          String
@@ -64,19 +120,23 @@ model Workspace {
   @@map("workspaces")
 }
 
+// I connect a user to a workspace and store their role in that workspace.
 model Membership {
   id          String    @id @default(uuid())
   userId      String
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // If I leave out the role when adding a member, they become an OWNER.
   role        String    @default("OWNER")
   createdAt   DateTime  @default(now())
 
+  // I allow only one membership per user in each workspace.
   @@unique([userId, workspaceId])
   @@map("memberships")
 }
 
+// I keep each user's theme and notification preferences in one row.
 model UserSettings {
   id                   String  @id @default(uuid())
   userId               String  @unique
@@ -87,6 +147,7 @@ model UserSettings {
   @@map("user_settings")
 }
 
+// I use a notebook to group related sources and conversations within a workspace.
 model Notebook {
   id            String         @id @default(uuid())
   title         String
@@ -108,6 +169,7 @@ model Notebook {
   @@map("notebooks")
 }
 
+// I store details about one source, like a PDF or video, and track its indexing progress.
 model Source {
   id               String         @id @default(uuid())
   notebookId       String
@@ -140,6 +202,7 @@ model Source {
   @@map("sources")
 }
 
+// I keep a piece of source text and its location so a reply can cite the original.
 model SourceChunk {
   id              String   @id @default(uuid())
   sourceId        String
@@ -153,6 +216,7 @@ model SourceChunk {
   startSeconds    Int?
   charOffsetStart Int?
   charOffsetEnd   Int?
+  // This ID links the text in Postgres to its vector in Qdrant.
   qdrantPointId   String   @unique
   embeddingModel  String?
   createdAt       DateTime @default(now())
@@ -162,6 +226,7 @@ model SourceChunk {
   @@map("source_chunks")
 }
 
+// I track the work needed to process a source, including retries and failures.
 model IngestionJob {
   id            String           @id @default(uuid())
   sourceId      String
@@ -179,6 +244,7 @@ model IngestionJob {
   @@map("ingestion_jobs")
 }
 
+// I record what happened at each stage of an ingestion job.
 model IngestionEvent {
   id        String       @id @default(uuid())
   jobId     String
@@ -190,6 +256,7 @@ model IngestionEvent {
   @@map("ingestion_events")
 }
 
+// I group messages into a chat thread inside a notebook.
 model Conversation {
   id          String    @id @default(uuid())
   workspaceId String
@@ -205,6 +272,7 @@ model Conversation {
   @@map("conversations")
 }
 
+// I store one user question or assistant reply per message.
 model Message {
   id             String            @id @default(uuid())
   conversationId String
@@ -220,6 +288,7 @@ model Message {
   @@map("messages")
 }
 
+// I save the snippet and source details that support a reply.
 model MessageCitation {
   id        String   @id @default(uuid())
   messageId String
@@ -235,6 +304,7 @@ model MessageCitation {
   @@map("message_citations")
 }
 
+// I record which model generated a reply, how many tokens it used and how long it took.
 model Generation {
   id               String   @id @default(uuid())
   messageId        String

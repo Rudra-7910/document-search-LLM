@@ -9,6 +9,7 @@ import {
   type UpdateWorkspaceInput,
 } from "../validators/workspace.validator.js";
 
+// I choose the workspace fields Prisma should return from each query.
 export const workspaceSelect = {
   id: true,
   name: true,
@@ -17,12 +18,15 @@ export const workspaceSelect = {
   updatedAt: true,
 } as const satisfies Prisma.WorkspaceSelect;
 
+// I let Prisma build the TypeScript type from the fields I selected above.
 export type WorkspaceRecord = Prisma.WorkspaceGetPayload<{
   select: typeof workspaceSelect;
 }>;
 
+// I reject blank user IDs here. Better Auth already verified the session.
 const userIdSchema = z.string().trim().min(1, "User ID is required");
 
+// I use some to find workspaces with at least one membership for this user.
 export async function findWorkspaceByUserId(userId: string): Promise<WorkspaceRecord[]> {
   return prisma.workspace.findMany({
     where: {
@@ -32,6 +36,7 @@ export async function findWorkspaceByUserId(userId: string): Promise<WorkspaceRe
   });
 }
 
+// I return one workspace if the user is a member, or null if there is no match.
 export async function findWorkspaceByIdAndUserId(
   workspaceId: string,
   userId: string,
@@ -47,6 +52,7 @@ export async function findWorkspaceByIdAndUserId(
   });
 }
 
+// I create the workspace and its first OWNER membership together in one Prisma call.
 export async function createWorkspace(
   userId: string,
   data: CreateWorkspaceInput,
@@ -65,6 +71,7 @@ export async function createWorkspace(
   });
 }
 
+// I build a filter that requires this user to be an OWNER of this specific workspace.
 function ownedWorkspaceWhere(workspaceId: string, userId: string) {
   const { workspaceId: id } = workspaceIdParamSchema.parse({ workspaceId });
 
@@ -74,6 +81,7 @@ function ownedWorkspaceWhere(workspaceId: string, userId: string) {
   };
 }
 
+// I check ownership in the update itself so I can skip a separate lookup.
 export async function updateWorkspace(
   workspaceId: string,
   userId: string,
@@ -86,6 +94,7 @@ export async function updateWorkspace(
   });
 }
 
+// I reuse the owner filter so knowing the workspace ID alone cannot authorize a delete.
 export async function deleteWorkspace(
   workspaceId: string,
   userId: string,

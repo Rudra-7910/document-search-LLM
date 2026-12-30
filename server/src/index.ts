@@ -4,17 +4,22 @@ import { toNodeHandler } from "better-auth/node";
 import workspaceRoutes from "./routes/workspace.routes.js";
 
 const app = express();
+
+// I send sign-in, sign-out and session requests to Better Auth.
 app.all('/api/auth/{*any}', toNodeHandler(auth));
+// I send everything under /api/workspaces to the workspace router.
 app.use("/api/workspaces", workspaceRoutes);
 
 app.get("/", (req, res) => {
   res.send("Hello, World!");
 });
 
+// I use this route to check that Express can respond.
 app.get("/health", (req, res) => {
   res.send("Server is healthy");
 });
 
+// I run a small query to check that the server can also reach Neon.
 app.get("/health/db", async (req, res) => {
   try {
     const { db } = await import("./lib/db.js");
