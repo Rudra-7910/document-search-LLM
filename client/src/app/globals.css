@@ -5,22 +5,22 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.147 0.004 49.25);
+    --background: #fcfcfb;
+    --foreground: #201f26;
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.147 0.004 49.25);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.147 0.004 49.25);
-    --primary: oklch(0.841 0.238 128.85);
-    --primary-foreground: oklch(0.405 0.101 131.063);
+    --primary: #222127;
+    --primary-foreground: #fff;
     --secondary: oklch(0.967 0.001 286.375);
     --secondary-foreground: oklch(0.21 0.006 285.885);
     --muted: oklch(0.97 0.001 106.424);
-    --muted-foreground: oklch(0.553 0.013 58.071);
+    --muted-foreground: #696872;
     --accent: oklch(0.97 0.001 106.424);
     --accent-foreground: oklch(0.216 0.006 56.043);
     --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.923 0.003 48.717);
+    --border: #e5e4e9;
     --input: oklch(0.923 0.003 48.717);
     --ring: oklch(0.709 0.01 56.259);
     --chart-1: oklch(0.897 0.196 126.665);
@@ -124,6 +124,30 @@
     @apply bg-background text-foreground;
     }
   html {
-    @apply font-mono;
+    font-family: var(--font-heading), sans-serif;
     }
+  button:enabled, select, summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid #8064e6; outline-offset: 3px; }
+  dialog { margin: auto; color: inherit; }
+  dialog::backdrop { background: rgb(25 23 37 / 38%); }
+  body:has(dialog[open]) { overflow: hidden; }
+}
+
+@layer components {
+  .paper {
+    background-color: #d6ceff;
+    background-image: radial-gradient(#65559740 1px, transparent 1px);
+    background-size: 19px 19px;
+  }
+  .action, .secondary, .danger {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:opacity-50;
+  }
+  .action { @apply bg-primary text-white hover:bg-zinc-700; }
+  .secondary { @apply border bg-white hover:bg-zinc-100; }
+  .danger { @apply bg-red-700 text-white hover:bg-red-800; }
+  .icon-button { @apply inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-zinc-100 hover:text-foreground; }
+  .field { @apply mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-base font-normal; }
+  .feedback { @apply rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800; }
+  .page-width { @apply mx-auto w-full max-w-6xl px-5 sm:px-10; }
 }

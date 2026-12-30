@@ -2,22 +2,27 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { db } from "./db.js";
 
-// I use this URL for Better Auth and include it in the list of trusted origins.
-const clientUrl = process.env.BETTER_AUTH_URL;
+// Google returns to Express. The sign-in request comes from the Next.js client.
+const authUrl = process.env.BETTER_AUTH_URL || "http://localhost:3000";
+const clientUrl = process.env.CLIENT_URL || "http://localhost:3001";
+const googleClientId = process.env.GOOGLE_CLIENT_ID;
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+if (!googleClientId || !googleClientSecret) {
+  throw new Error("Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server/.env");
+}
 
 export const auth = betterAuth({
-    baseURL: clientUrl,
-    secret: process.env.BETTER_AUTH_SECRET,
-    trustedOrigins: [clientUrl],
-    // I let Better Auth read and save users and sessions through Prisma.
-    database: prismaAdapter(db, {
-        provider: "postgresql",
-    }),
-    // I load the Google sign-in credentials from the server environment.
-    socialProviders:{
-        google: {
-            clientId: process.env.GOOGLE_CLIENT_ID,
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        }, 
-    }
-})
+  baseURL: authUrl,
+  secret: process.env.BETTER_AUTH_SECRET,
+  trustedOrigins: [new URL(authUrl).origin, new URL(clientUrl).origin],
+  onAPIError: { errorURL: new URL("/login", clientUrl).href },
+  // Better Auth reads and saves users and sessions through Prisma.
+  database: prismaAdapter(db, { provider: "postgresql" }),
+  socialProviders: {
+    google: {
+      clientId: googleClientId,
+      clientSecret: googleClientSecret,
+    },
+  },
+});
