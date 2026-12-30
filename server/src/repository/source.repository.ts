@@ -1,0 +1,95 @@
+import type { Prisma } from "../generated/prisma/client.js";
+import { db } from "../lib/db.js";
+import { NotFoundError } from "../types/app-errors.js";
+import { sourceTypeToPrisma, type CreateSourceRequest } from "../validators/source.validator.js";
+
+// I leave large text out of the list and load it when opening a source.
+const sourceSelect = {
+  id: true,
+  workspaceId: true,
+  notebookId: true,
+  title: true,
+  type: true,
+  url: true,
+  status: true,
+  indexingProgress: true,
+  createdAt: true,
+  updatedAt: true,
+} as const satisfies Prisma.SourceSelect;
+
+export type SourceRecord = Prisma.SourceGetPayload<{ select: typeof sourceSelect }>;
+
+// I check membership even when the workspace has no sources yet.
+export async function listSources(userId: string, workspaceId: string) {
+  const workspace = await db.workspace.findFirst({
+    where: { id: workspaceId, memberships: { some: { userId } } },
+    select: {
+      sources: {
+        where: { deletedAt: null, notebook: { workspaceId, deletedAt: null } },
+        select: sourceSelect,
+        orderBy: { createdAt: "desc" },
+      },
+    },
+  });
+  return workspace?.sources;
+}
+
+// I check membership in the source's workspace before returning its content.
+export async function getSource(userId: string, sourceId: string) {
+  return db.source.findFirst({
+    where: {
+      id: sourceId,
+      deletedAt: null,
+      notebook: { deletedAt: null },
+      workspace: { memberships: { some: { userId } } },
+    },
+    select: { ...sourceSelect, rawContent: true },
+  });
+}
+
+// I use the same ownership rule when adding and deleting sources.
+function ownedWorkspace(userId: string) {
+  return { memberships: { some: { userId, role: "OWNER" } } };
+}
+
+export async function createSource(userId: string, data: CreateSourceRequest, title: string) {
+  // Both connections must match, so a notebook from another workspace cannot be used.
+  return db.source.create({
+    data: {
+      workspace: { connect: { id: data.workspaceId, ...ownedWorkspace(userId) } },
+      notebook: {
+        connect: { id: data.notebookId, workspaceId: data.workspaceId, deletedAt: null },
+      },
+      title,
+      type: sourceTypeToPrisma[data.type],
+      url: "url" in data ? data.url : null,
+      rawContent: "content" in data ? data.content : null,
+    },
+    select: { ...sourceSelect, rawContent: true },
+  });
+}
+
+// I mark sources as deleted so they disappear from reads without erasing their data.
+function deletableSources(userId: string) {
+  return { deletedAt: null, notebook: { deletedAt: null }, workspace: ownedWorkspace(userId) };
+}
+
+export async function deleteSource(userId: string, sourceId: string) {
+  return db.source.updateMany({
+    where: { id: sourceId, ...deletableSources(userId) },
+    data: { deletedAt: new Date() },
+  });
+}
+
+export async function bulkDeleteSources(userId: string, workspaceId: string, sourceIds: string[]) {
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.source.updateMany({
+      where: { workspaceId, id: { in: sourceIds }, ...deletableSources(userId) },
+      data: { deletedAt: new Date() },
+    });
+
+    // Throwing inside the transaction rolls back the whole batch if any ID failed.
+    if (count !== sourceIds.length) throw new NotFoundError("One or more sources not found");
+    return count;
+  });
+}

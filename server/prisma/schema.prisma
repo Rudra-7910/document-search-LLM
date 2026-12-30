@@ -39,6 +39,7 @@ enum MessageRole {
 }
 
 // I link each user to their logins, workspace memberships and settings.
+
 model User {
   id            String        @id @default(uuid())
   name          String

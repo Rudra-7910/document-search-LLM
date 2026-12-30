@@ -14,8 +14,7 @@ export async function getWorkspacesForUser(userId: string) {
 
 // I pass the logged-in user's ID so the repository can make them the owner.
 export async function createWorkspaceForUser(userId: string, data: { name: string; slug: string }) {
-    const workspace = await createWorkspace(userId, data);
-    return workspace;
+    return createWorkspace(userId, data).catch(handleWorkspaceWriteError);
 }
 
 // I translate Prisma errors into app errors. The return type is never because I always throw.

@@ -26,14 +26,26 @@ export type WorkspaceRecord = Prisma.WorkspaceGetPayload<{
 // I reject blank user IDs here. Better Auth already verified the session.
 const userIdSchema = z.string().trim().min(1, "User ID is required");
 
-// I use some to find workspaces with at least one membership for this user.
-export async function findWorkspaceByUserId(userId: string): Promise<WorkspaceRecord[]> {
-  return prisma.workspace.findMany({
-    where: {
-      memberships: { some: { userId: userIdSchema.parse(userId) } },
+// I start from this user's memberships so the client gets only their own role.
+export async function findWorkspaceByUserId(userId: string) {
+  const memberships = await prisma.membership.findMany({
+    where: { userId: userIdSchema.parse(userId) },
+    select: {
+      role: true,
+      workspace: {
+        select: {
+          ...workspaceSelect,
+          notebooks: {
+            where: { deletedAt: null, archivedAt: null },
+            select: { id: true, title: true },
+            orderBy: { createdAt: "asc" },
+          },
+        },
+      },
     },
-    select: workspaceSelect,
+    orderBy: { createdAt: "desc" },
   });
+  return memberships.map(({ workspace, role }) => ({ ...workspace, role }));
 }
 
 // I return one workspace if the user is a member, or null if there is no match.
@@ -58,14 +70,15 @@ export async function createWorkspace(
   data: CreateWorkspaceInput,
 ): Promise<WorkspaceRecord> {
   const { name, slug } = createWorkspaceSchema.parse(data);
+  const ownerId = userIdSchema.parse(userId);
 
   return prisma.workspace.create({
     data: {
       name,
       slug,
-      memberships: {
-        create: { userId: userIdSchema.parse(userId), role: "OWNER" },
-      },
+      memberships: { create: { userId: ownerId, role: "OWNER" } },
+      // I create the first notebook in the same write so sources can be added right away.
+      notebooks: { create: { userId: ownerId, title: "General" } },
     },
     select: workspaceSelect,
   });
