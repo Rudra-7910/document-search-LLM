@@ -5,6 +5,8 @@ import { LogOut } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { signOut } from "@/lib/auth-client";
 import { Brand } from "./Brand";
+import { Button } from "@/components/ui/button";
+import { ErrorAlert } from "./ErrorAlert";
 
 export function AppHeader({ name }: { name: string }) {
   const client = useQueryClient();
@@ -25,15 +27,15 @@ export function AppHeader({ name }: { name: string }) {
         </Link>
         <div className="flex items-center gap-3">
           <span className="hidden max-w-48 truncate text-sm font-medium sm:block">{name}</span>
-          <button className="secondary" onClick={() => logout.mutate()} disabled={logout.isPending}>
-            <LogOut size={16} /> Sign out
-          </button>
+          <Button variant="outline" onClick={() => logout.mutate()} disabled={logout.isPending}>
+            <LogOut /> {logout.isPending ? "Signing out…" : "Sign out"}
+          </Button>
         </div>
       </div>
       {logout.isError && (
-        <p className="feedback" role="alert">
-          Couldn’t sign out. Please try again.
-        </p>
+        <div className="page-width pb-4">
+          <ErrorAlert message="Couldn’t sign out. Please try again." />
+        </div>
       )}
     </header>
   );

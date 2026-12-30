@@ -1,5 +1,9 @@
 import { useForm } from "react-hook-form";
-import { Dialog } from "@/components/Dialog";
+import { ErrorAlert } from "@/components/ErrorAlert";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useCreateWorkspace, useUpdateWorkspace } from "@/hooks/useWorkspaces";
 import type { Workspace, WorkspaceInput } from "@/types/workspace";
 
@@ -36,45 +40,47 @@ export function WorkspaceForm({ workspace, onClose }: Props) {
   }
 
   return (
-    <Dialog title={workspace ? "Edit workspace" : "New workspace"} onClose={onClose}>
-      <form className="grid gap-5" onSubmit={handleSubmit(submit)}>
-        <label className="font-medium">
-          Workspace name
-          <input
-            className="field"
-            placeholder="Machine learning"
-            required
-            pattern=".*\S.*"
-            {...register("name", { onChange: (event) => suggestSlug(event.target.value) })}
-          />
-        </label>
-        <label className="font-medium">
-          Slug
-          <input
-            className="field"
-            placeholder="machine-learning"
-            required
-            pattern=".*\S.*"
-            {...register("slug")}
-          />
-          <span className="mt-1 block text-sm font-normal text-muted-foreground">
-            A unique short name for your workspace.
-          </span>
-        </label>
-        {save.error && (
-          <p className="feedback" role="alert">
-            {save.error.message}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <button type="button" className="secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="action" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : workspace ? "Save changes" : "Create workspace"}
-          </button>
-        </div>
-      </form>
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{workspace ? "Edit workspace" : "New workspace"}</DialogTitle>
+        </DialogHeader>
+        <form className="grid gap-5" onSubmit={handleSubmit(submit)}>
+          <div className="grid gap-2">
+            <Label htmlFor="workspace-name">Workspace name</Label>
+            <Input
+              id="workspace-name"
+              placeholder="Machine learning"
+              required
+              pattern=".*\S.*"
+              {...register("name", { onChange: (event) => suggestSlug(event.target.value) })}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="workspace-slug">Slug</Label>
+            <Input
+              id="workspace-slug"
+              placeholder="machine-learning"
+              aria-describedby="slug-hint"
+              required
+              pattern=".*\S.*"
+              {...register("slug")}
+            />
+            <p id="slug-hint" className="text-sm text-muted-foreground">
+              A unique short name for your workspace.
+            </p>
+          </div>
+          {save.error && <ErrorAlert message={save.error.message} />}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={save.isPending}>
+              {save.isPending ? "Saving…" : workspace ? "Save changes" : "Create workspace"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
     </Dialog>
   );
 }

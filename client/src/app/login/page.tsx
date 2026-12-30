@@ -21,7 +21,7 @@ export default async function LoginPage({
         <Image src="/notebook.svg" alt="" fill loading="eager" className="object-contain md:p-[4%]" />
       </div>
       <section className="flex items-center justify-center px-2 py-10 md:px-8 md:pb-28">
-        <div className="w-full max-w-[390px]">
+        <div className="w-full max-w-97.5">
           <h1 className="text-[clamp(2.35rem,4vw,3.5rem)] leading-tight font-bold tracking-[-0.055em]">
             Welcome back
           </h1>

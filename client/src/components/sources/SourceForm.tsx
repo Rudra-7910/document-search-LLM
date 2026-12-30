@@ -1,5 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Dialog } from "@/components/Dialog";
+import { ErrorAlert } from "@/components/ErrorAlert";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { useCreateSource } from "@/hooks/useSources";
 import type { SourceType } from "@/types/source";
 import type { Workspace } from "@/types/workspace";
@@ -25,67 +31,72 @@ export function SourceForm({ workspace, onClose }: Props) {
   }
 
   return (
-    <Dialog title="Add source" onClose={onClose}>
-      <form className="grid gap-4 font-medium" onSubmit={submit}>
-        <label>
-          Notebook
-          <select name="notebookId" className="field" required>
-            {workspace.notebooks.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Source type
-          <select
-            className="field"
-            value={type}
-            onChange={(event) => setType(event.target.value as SourceType)}
-          >
-            <option value="Text">Text</option>
-            <option value="MarkDown">Markdown</option>
-            <option value="URL">Web link</option>
-            <option value="PDF">PDF link</option>
-          </select>
-        </label>
-        <label>
-          Title <span className="text-sm font-normal text-muted-foreground">(optional)</span>
-          <input name="title" className="field" placeholder="Give this source a name" />
-        </label>
-        {isLink ? (
-          <label>
-            {type === "PDF" ? "PDF URL" : "Website URL"}
-            <input type="url" name="url" className="field" required placeholder="https://…" />
-          </label>
-        ) : (
-          <label>
-            {type === "Text" ? "Text" : "Markdown"}
-            <textarea
-              name="content"
-              className="field"
-              rows={6}
-              maxLength={500000}
-              required
-              placeholder="Paste your notes here…"
-            />
-          </label>
-        )}
-        {create.error && (
-          <p className="feedback" role="alert">
-            {create.error.message}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <button type="button" className="secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="action" disabled={create.isPending}>
-            {create.isPending ? "Adding…" : "Add source"}
-          </button>
-        </div>
-      </form>
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Add source</DialogTitle>
+        </DialogHeader>
+        <form className="grid gap-5" onSubmit={submit}>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid min-w-0 gap-2">
+              <Label htmlFor="notebook">Notebook</Label>
+              <NativeSelect id="notebook" name="notebookId" required>
+                {workspace.notebooks.map((item) => (
+                  <NativeSelectOption key={item.id} value={item.id}>
+                    {item.title}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="source-type">Source type</Label>
+              <NativeSelect
+                id="source-type"
+                value={type}
+                onChange={(event) => setType(event.target.value as SourceType)}
+              >
+                <NativeSelectOption value="Text">Text</NativeSelectOption>
+                <NativeSelectOption value="MarkDown">Markdown</NativeSelectOption>
+                <NativeSelectOption value="URL">Web link</NativeSelectOption>
+                <NativeSelectOption value="PDF">PDF link</NativeSelectOption>
+              </NativeSelect>
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="source-title">
+              Title <span className="font-normal text-muted-foreground">(optional)</span>
+            </Label>
+            <Input id="source-title" name="title" placeholder="Give this source a name" />
+          </div>
+          {isLink ? (
+            <div className="grid gap-2">
+              <Label htmlFor="source-url">{type === "PDF" ? "PDF URL" : "Website URL"}</Label>
+              <Input id="source-url" type="url" name="url" required placeholder="https://…" />
+            </div>
+          ) : (
+            <div className="grid gap-2">
+              <Label htmlFor="source-content">{type === "Text" ? "Text" : "Markdown"}</Label>
+              <Textarea
+                id="source-content"
+                name="content"
+                className="min-h-32 max-h-60"
+                maxLength={500000}
+                required
+                placeholder="Paste your notes here…"
+              />
+            </div>
+          )}
+          {create.error && <ErrorAlert message={create.error.message} />}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={create.isPending}>
+              {create.isPending ? "Adding…" : "Add source"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
     </Dialog>
   );
 }

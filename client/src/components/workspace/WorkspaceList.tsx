@@ -6,10 +6,16 @@ import Image from "next/image";
 import { ArrowUpRight, Folder, Pencil, Plus, Trash2 } from "lucide-react";
 import { useWorkspaces, useDeleteWorkspace } from "@/hooks/useWorkspaces";
 import type { Workspace } from "@/types/workspace";
-import { ConfirmDelete } from "@/components/Dialog";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
+import { ErrorAlert } from "@/components/ErrorAlert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceForm } from "./WorkspaceForm";
 
-const colors = ["#cbbfff", "#fee28a", "#b7e7c3", "#ffbdaa"];
+const colors = ["#d6ceff", "#ffe69b", "#bfebd0", "#ffcdbb"];
 
 export function WorkspaceList() {
   const { data, isPending, isError, refetch } = useWorkspaces();
@@ -22,75 +28,89 @@ export function WorkspaceList() {
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Workspaces</h1>
         {data && data.length > 0 && (
-          <button className="action" onClick={() => setEditing("new")}>
-            <Plus size={18} /> New workspace
-          </button>
+          <Button size="lg" onClick={() => setEditing("new")}>
+            <Plus /> New workspace
+          </Button>
         )}
       </div>
 
-      {isPending && <p role="status">Loading workspaces…</p>}
-      {isError && (
-        <p className="feedback" role="alert">
-          Couldn’t load workspaces.{" "}
-          <button className="underline" onClick={() => refetch()}>
-            Retry
-          </button>
-        </p>
-      )}
-      {data?.length === 0 && (
-        <div className="paper flex flex-col items-center rounded-3xl px-6 py-10 text-center">
-          <Image src="/notebook.svg" width={220} height={220} alt="" />
-          <h2 className="mt-3 text-2xl font-bold">Your first workspace</h2>
-          <p className="mt-2 mb-5">Keep notes, links and PDFs together for one topic.</p>
-          <button className="action" onClick={() => setEditing("new")}>
-            Create a workspace
-          </button>
+      {isPending && (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading workspaces">
+          <Skeleton className="h-60" />
+          <Skeleton className="h-60" />
+          <Skeleton className="hidden h-60 lg:block" />
         </div>
+      )}
+      {isError && <ErrorAlert message="Couldn’t load workspaces." onRetry={refetch} />}
+
+      {data?.length === 0 && (
+        <Empty className="paper px-6 py-10">
+          <EmptyHeader>
+            <EmptyMedia>
+              <Image src="/notebook.svg" width={210} height={210} alt="" />
+            </EmptyMedia>
+            <EmptyTitle className="text-2xl font-bold">Your first workspace</EmptyTitle>
+            <EmptyDescription className="text-base text-foreground/80">
+              Keep notes, links and PDFs together for one topic.
+            </EmptyDescription>
+          </EmptyHeader>
+          <Button size="lg" onClick={() => setEditing("new")}>
+            <Plus /> Create a workspace
+          </Button>
+        </Empty>
       )}
 
       <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {data?.map((workspace, index) => (
-          <li key={workspace.id} className="flex flex-col rounded-2xl border bg-white p-5">
-            <Link className="group grow" href={`/workspaces/${workspace.id}`}>
-              <div className="flex items-center justify-between">
-                <Folder size={46} strokeWidth={1.4} fill={colors[index % colors.length]} />
-                <ArrowUpRight
-                  className="transition group-hover:translate-x-1 group-hover:-translate-y-1"
-                  size={22}
-                />
-              </div>
-              <h2 className="mt-6 text-xl font-bold wrap-anywhere">{workspace.name}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {workspace.notebooks.length}{" "}
-                {workspace.notebooks.length === 1 ? "notebook" : "notebooks"}
-              </p>
-            </Link>
-            <div className="mt-5 flex min-h-12 items-center justify-between border-t pt-3">
-              <span className="text-sm text-muted-foreground">
-                {workspace.role === "OWNER" ? "Owner" : "Member"}
-              </span>
-              {workspace.role === "OWNER" && (
-                <div className="flex">
-                  <button
-                    className="icon-button"
-                    aria-label={`Edit ${workspace.name}`}
-                    onClick={() => setEditing(workspace)}
-                  >
-                    <Pencil size={17} />
-                  </button>
-                  <button
-                    className="icon-button"
-                    aria-label={`Delete ${workspace.name}`}
-                    onClick={() => {
-                      remove.reset();
-                      setDeleting(workspace);
-                    }}
-                  >
-                    <Trash2 size={17} />
-                  </button>
+          <li key={workspace.id} className="min-w-0">
+            <Card className="h-full gap-0 py-0 ring-border transition-shadow hover:shadow-md">
+              <Link
+                className="group grow focus-visible:outline-offset-[-3px]"
+                href={`/workspaces/${workspace.id}`}
+              >
+                <div
+                  className="paper flex items-start justify-between p-5"
+                  style={{ backgroundColor: colors[index % colors.length] }}
+                >
+                  <Folder className="size-12 -rotate-6" strokeWidth={1.4} fill="#fffef5" />
+                  <ArrowUpRight className="size-5 transition group-hover:translate-x-1 group-hover:-translate-y-1" />
                 </div>
-              )}
-            </div>
+                <CardContent className="py-4">
+                  <h2 className="text-xl font-bold tracking-tight wrap-anywhere">{workspace.name}</h2>
+                  <CardDescription>
+                    {workspace.notebooks.length}{" "}
+                    {workspace.notebooks.length === 1 ? "notebook" : "notebooks"}
+                  </CardDescription>
+                </CardContent>
+              </Link>
+              <CardFooter className="min-h-14 justify-between border-t py-2">
+                <Badge variant="secondary">{workspace.role === "OWNER" ? "Owner" : "Member"}</Badge>
+                {workspace.role === "OWNER" && (
+                  <div className="flex gap-1">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Edit ${workspace.name}`}
+                      onClick={() => setEditing(workspace)}
+                    >
+                      <Pencil />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="hover:bg-red-50 hover:text-red-700"
+                      aria-label={`Delete ${workspace.name}`}
+                      onClick={() => {
+                        remove.reset();
+                        setDeleting(workspace);
+                      }}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                )}
+              </CardFooter>
+            </Card>
           </li>
         ))}
       </ul>

@@ -1,15 +1,17 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
+import { ErrorAlert } from "@/components/ErrorAlert";
+import { Button } from "@/components/ui/button";
 import { signInWithGoogle } from "@/lib/auth-client";
 
 export function GoogleSignIn({ failed }: { failed: boolean }) {
   const login = useMutation({ mutationFn: signInWithGoogle });
 
   return (
-    <div className="mt-9">
-      <button
-        className="action h-14 w-full gap-3 text-base"
+    <div className="mt-9 grid gap-4">
+      <Button
+        className="h-14 w-full gap-3 text-base font-semibold"
         onClick={() => login.mutate()}
         disabled={login.isPending}
       >
@@ -17,7 +19,7 @@ export function GoogleSignIn({ failed }: { failed: boolean }) {
           viewBox="0 0 24 24"
           width="26"
           height="26"
-          className="rounded-full bg-white p-1"
+          className="size-7 rounded-full bg-white p-1"
           aria-hidden="true"
         >
           <path
@@ -38,13 +40,11 @@ export function GoogleSignIn({ failed }: { failed: boolean }) {
           />
         </svg>
         {login.isPending ? "Opening Google…" : "Continue with Google"}
-      </button>
+      </Button>
       {(failed || login.isError) && !login.isPending && (
-        <p className="feedback mt-3" role="alert">
-          Sign-in didn't finish. Please try again.
-        </p>
+        <ErrorAlert message="Sign-in didn't finish. Please try again." />
       )}
-      <p className="mt-5 text-center text-sm text-muted-foreground">
+      <p className="text-center text-sm text-muted-foreground">
         First time here? We'll create your account.
       </p>
     </div>
