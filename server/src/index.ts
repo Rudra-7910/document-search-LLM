@@ -1,4 +1,4 @@
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import { auth } from "./lib/auth.js";
 import { toNodeHandler } from "better-auth/node";
 import workspaceRoutes from "./routes/workspace.routes.js";
@@ -6,14 +6,29 @@ import { sourcesRouter } from "./routes/sources.routes.js";
 
 const app = express();
 
-// I send sign-in, sign-out and session requests to Better Auth.
-app.all('/api/auth/{*any}', toNodeHandler(auth));
+// Better Auth reads its own request body before Express parses JSON.
+app.all("/api/auth/{*any}", toNodeHandler(auth));
+
+app.use(express.json({ limit: "10mb" }));
+
+// Invalid JSON and oversized bodies fail before the request reaches a router.
+const handleJsonError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (error.type === "entity.parse.failed") {
+    res.status(400).json({ error: "Invalid JSON body" });
+    return;
+  }
+  if (error.type === "entity.too.large") {
+    res.status(413).json({ error: "Request body too large" });
+    return;
+  }
+  next(error);
+};
+app.use(handleJsonError);
 
 // I send everything under /api/workspaces to the workspace router.
 app.use("/api/workspaces", workspaceRoutes);
 
-//use sourcesRouter for sources routes
-app.use("/api/sources",sourcesRouter);
+app.use("/api/sources", sourcesRouter);
 
 //health of server 
 // I use this route to check that Express can respond.

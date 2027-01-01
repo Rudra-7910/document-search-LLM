@@ -1,4 +1,4 @@
-import { Router, json } from "express";
+import { Router } from "express";
 import {
   createWorkspace,
   deleteWorkspace,
@@ -17,10 +17,9 @@ router.use(requireAuth);
 router.use("/:workspaceId/sources", sourceImportsRouter);
 
 router.get("/", getWorkspaces);
-// I use json() to read the request body for create and update.
-router.post("/", json(), createWorkspace);
+router.post("/", createWorkspace);
 // Express puts the ID from the URL in req.params.workspaceId for both routes below.
-router.patch("/:workspaceId", json(), updateWorkspace);
+router.patch("/:workspaceId", updateWorkspace);
 router.delete("/:workspaceId", deleteWorkspace);
 
 export default router;
