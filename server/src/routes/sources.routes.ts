@@ -5,6 +5,8 @@ import {
   createSource,
   deleteSource,
   getSource,
+  importWebsite,
+  importYouTube,
   listSources,
 } from "../controllers/sources.controller.js";
 import { requireAuth } from "../middleware/requireauth.js";
@@ -21,6 +23,11 @@ sourcesRouter.post("/", json({ limit: "3mb" }), asyncHandler(createSource));
 sourcesRouter.get("/:sourceId", asyncHandler(getSource));
 sourcesRouter.post("/bulkdelete", json(), asyncHandler(bulkDeleteSources));
 sourcesRouter.delete("/:sourceId", asyncHandler(deleteSource));
+
+// The workspace router already verified the session. Keep its workspaceId.
+export const sourceImportsRouter = Router({ mergeParams: true });
+sourceImportsRouter.post("/import/website", json(), asyncHandler(importWebsite));
+sourceImportsRouter.post("/import/youtube", json(), asyncHandler(importYouTube));
 
 // asyncHandler forwards validation and service errors here.
 const handleSourceError: ErrorRequestHandler = (error, req, res, next) => {
@@ -44,3 +51,4 @@ const handleSourceError: ErrorRequestHandler = (error, req, res, next) => {
 };
 
 sourcesRouter.use(handleSourceError);
+sourceImportsRouter.use(handleSourceError);

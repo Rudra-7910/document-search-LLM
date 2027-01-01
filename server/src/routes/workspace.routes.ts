@@ -6,11 +6,15 @@ import {
   updateWorkspace,
 } from "../controllers/workspace.controller.js";
 import { requireAuth } from "../middleware/requireauth.js";
+import { sourceImportsRouter } from "./sources.routes.js";
 
 const router = Router();
 
 // I check the session before any workspace controller runs.
 router.use(requireAuth);
+
+// The import controllers receive workspaceId from this parent route.
+router.use("/:workspaceId/sources", sourceImportsRouter);
 
 router.get("/", getWorkspaces);
 // I use json() to read the request body for create and update.

@@ -4,12 +4,16 @@ import {
   createSourceForUser,
   deleteSourceForUser,
   getSourceForUser,
+  importWebsiteSource,
+  importYouTubeSource,
   listSourcesForUser,
 } from "../services/source.services.js";
 import { UnauthorizedError } from "../types/app-errors.js";
 import {
   bulkDeleteSourcesSchema,
   createSourceRequestSchema,
+  importWebsiteSchema,
+  importYouTubeSchema,
   sourceIdParamSchema,
 } from "../validators/source.validator.js";
 import { workspaceIdParamSchema } from "../validators/workspace.validator.js";
@@ -35,6 +39,21 @@ export async function createSource(req: Request, res: Response) {
   const data = createSourceRequestSchema.parse(req.body);
   const source = await createSourceForUser(userId, data);
   res.status(201).json({ source });
+}
+
+// The URL supplies the workspace, and the body selects a notebook inside it.
+export async function importWebsite(req: Request, res: Response) {
+  const { workspaceId } = workspaceIdParamSchema.parse(req.params);
+  const input = importWebsiteSchema.parse(req.body);
+  const source = await importWebsiteSource(workspaceId, getSessionUserId(req), input);
+  res.status(201).json(source);
+}
+
+export async function importYouTube(req: Request, res: Response) {
+  const { workspaceId } = workspaceIdParamSchema.parse(req.params);
+  const input = importYouTubeSchema.parse(req.body);
+  const source = await importYouTubeSource(workspaceId, getSessionUserId(req), input);
+  res.status(201).json(source);
 }
 
 // I read the source ID from the URL and ask for its full content.

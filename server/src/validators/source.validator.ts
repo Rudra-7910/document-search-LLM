@@ -2,8 +2,8 @@ import { z } from "zod";
 import type { IndexingStatus, SourceType } from "../generated/prisma/enums.js";
 import { notebookIdParamSchema, workspaceIdParamSchema } from "./workspace.validator.js";
 
-// I accept only these four source types. The server tracks processing status separately.
-export const sourceTypeSchema = z.enum(["PDF", "MarkDown", "URL", "Text"]);
+// YouTube sources are created through the transcript import route.
+export const sourceTypeSchema = z.enum(["PDF", "MarkDown", "URL", "Text", "YouTube"]);
 export const SourceStatusSchema = z.enum(["Pending", "Processing", "Ready", "Failed"]);
 
 // I check that the source ID in the URL is a UUID.
@@ -12,12 +12,12 @@ export const sourceIdParamSchema = z.object({
 });
 
 // I reject blank content but keep indentation and line breaks in Markdown.
-const contentSchema = z.string()
+export const contentSchema = z.string()
   .max(500_000, "Content exceeds 500,000 characters")
   .regex(/\S/, "Content is required");
 
 // I accept HTTP and HTTPS links for web pages and PDFs.
-const linkSchema = z.url("Invalid URL")
+export const linkSchema = z.url("Invalid URL")
   .regex(/^https?:\/\/[^/\\]/i, "Use http:// or https:// followed by a host");
 
 // I reject extra fields so each source only accepts the data it needs.
@@ -59,6 +59,37 @@ const sourceFields = {
   title: z.string().trim().min(1).optional(),
 };
 
+// Import routes get workspaceId from the path and decide the source type themselves.
+export const importWebsiteSchema = z.strictObject({
+  notebookId: sourceFields.notebookId,
+  url: linkSchema,
+  title: sourceFields.title,
+});
+
+// Extract the video ID from a validated link, including short and embedded links.
+function getYouTubeVideoId(url: string) {
+  const { hostname, pathname, searchParams } = new URL(url);
+  const [, path, id] = pathname.split("/");
+  if (hostname === "youtu.be") return path;
+  if (!["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"].includes(hostname)) {
+    return "";
+  }
+  if (path === "watch") return searchParams.get("v") ?? "";
+  if (["shorts", "embed", "live"].includes(path)) return id ?? "";
+  return "";
+}
+
+export const importYouTubeSchema = importWebsiteSchema
+  .extend({ language: z.string().trim().min(1).max(35).optional() })
+  .transform((input) => ({ ...input, videoId: getYouTubeVideoId(input.url) }))
+  .refine((input) => /^[a-zA-Z0-9_-]{11}$/.test(input.videoId), {
+    path: ["url"],
+    message: "Enter a valid YouTube video link",
+  });
+
+export type ImportWebsiteInput = z.infer<typeof importWebsiteSchema>;
+export type ImportYouTubeInput = z.infer<typeof importYouTubeSchema>;
+
 // I extend each source schema with the fields needed to save it.
 export const createSourceRequestSchema = z.discriminatedUnion("type", [
   textSourceSchema.extend(sourceFields),
@@ -76,12 +107,20 @@ export const bulkDeleteSourcesSchema = z.strictObject({
 export type CreateSourceRequest = z.infer<typeof createSourceRequestSchema>;
 export type BulkDeleteSourcesInput = z.infer<typeof bulkDeleteSourcesSchema>;
 
+// Only the server supplies extracted content alongside an imported URL.
+export type ImportedSource = ImportWebsiteInput & {
+  workspaceId: string;
+  type: "URL" | "YouTube";
+  content: string;
+};
+
 // I map the API labels to the enum values Prisma expects when saving a source.
 export const sourceTypeToPrisma = {
   PDF: "PDF",
   MarkDown: "MARKDOWN",
   URL: "WEBPAGE",
   Text: "TEXT",
+  YouTube: "YOUTUBE",
 } as const satisfies Record<z.infer<typeof sourceTypeSchema>, SourceType>;
 
 export const sourceStatusToPrisma = {

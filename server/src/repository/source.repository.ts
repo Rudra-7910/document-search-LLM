@@ -1,7 +1,11 @@
 import type { Prisma } from "../generated/prisma/client.js";
 import { db } from "../lib/db.js";
 import { NotFoundError } from "../types/app-errors.js";
-import { sourceTypeToPrisma, type CreateSourceRequest } from "../validators/source.validator.js";
+import {
+  sourceTypeToPrisma,
+  type CreateSourceRequest,
+  type ImportedSource,
+} from "../validators/source.validator.js";
 
 // I leave large text out of the list and load it when opening a source.
 const sourceSelect = {
@@ -15,7 +19,7 @@ const sourceSelect = {
   indexingProgress: true,
   createdAt: true,
   updatedAt: true,
-} as const satisfies Prisma.SourceSelect;
+} as const satisfies Prisma.SourceSelect; 
 
 export type SourceRecord = Prisma.SourceGetPayload<{ select: typeof sourceSelect }>;
 
@@ -52,13 +56,38 @@ function ownedWorkspace(userId: string) {
   return { memberships: { some: { userId, role: "OWNER" } } };
 }
 
-export async function createSource(userId: string, data: CreateSourceRequest, title: string) {
+// Check access before spending credits on an external import.
+export async function findImportNotebook(userId: string, workspaceId: string, notebookId: string) {
+  return db.notebook.findFirst({
+    where: {
+      id: notebookId,
+      workspaceId,
+      deletedAt: null,
+      archivedAt: null,
+      workspace: ownedWorkspace(userId),
+    },
+    select: { id: true },
+  });
+}
+
+export async function createSource(
+  userId: string,
+  data: CreateSourceRequest | ImportedSource,
+  title: string,
+) {
+  // Recheck the notebook if it could have been archived during an import.
+  const isImport = "url" in data && "content" in data;
   // Both connections must match, so a notebook from another workspace cannot be used.
   return db.source.create({
     data: {
       workspace: { connect: { id: data.workspaceId, ...ownedWorkspace(userId) } },
       notebook: {
-        connect: { id: data.notebookId, workspaceId: data.workspaceId, deletedAt: null },
+        connect: {
+          id: data.notebookId,
+          workspaceId: data.workspaceId,
+          deletedAt: null,
+          archivedAt: isImport ? null : undefined,
+        },
       },
       title,
       type: sourceTypeToPrisma[data.type],
