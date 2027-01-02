@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-    --background: #fcfcfb;
-    --foreground: #201f26;
+    --background: #fafaf8;
+    --foreground: #24212c;
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.147 0.004 49.25);
     --popover: oklch(1 0 0);
@@ -21,7 +21,7 @@
     --accent-foreground: oklch(0.216 0.006 56.043);
     --destructive: oklch(0.577 0.245 27.325);
     --border: #e5e4e9;
-    --input: oklch(0.923 0.003 48.717);
+    --input: #dad9df;
     --ring: #8064e6;
     --chart-1: oklch(0.897 0.196 126.665);
     --chart-2: oklch(0.768 0.233 130.85);
@@ -128,14 +128,18 @@
     }
   button:enabled, select, summary { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
-  a:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+  ::selection { background: #ded5ff; color: #221d35; }
 }
 
 @layer components {
   .paper {
-    background-color: #d6ceff;
-    background-image: radial-gradient(#65559740 1px, transparent 1px);
-    background-size: 19px 19px;
+    background-color: #e3ddff;
+    background-image: radial-gradient(#49397732 0.9px, transparent 1.2px);
+    background-size: 17px 17px;
   }
-  .page-width { @apply mx-auto w-full max-w-6xl px-5 sm:px-10; }
+  .page-width { @apply mx-auto w-full max-w-[1200px] px-5 sm:px-10; }
+  .page-title { @apply text-4xl leading-tight font-bold tracking-[-0.045em] sm:text-5xl; }
+  .status { @apply inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold; }
+  .status svg { @apply size-3.5; }
 }

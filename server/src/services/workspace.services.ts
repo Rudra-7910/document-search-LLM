@@ -1,4 +1,5 @@
 import { Prisma } from "../generated/prisma/client.js";
+import { deleteWorkspaceVectors } from "../lib/pinecone.js";
 import { createWorkspace, deleteWorkspace, findWorkspaceByIdAndUserId, findWorkspaceByUserId, updateWorkspace } from "../repository/workspace.repository.js";
 import { ConflictError, NotFoundError } from "../types/app-errors.js";
 import type { UpdateWorkspaceInput } from "../validators/workspace.validator.js";
@@ -38,5 +39,11 @@ export async function updateWorkspaceForUser(
 
 // I use the same error handler for deletes and updates.
 export async function deleteWorkspaceForUser(userId: string, workspaceId: string) {
-    return deleteWorkspace(workspaceId, userId).catch(handleWorkspaceWriteError);
+    const workspace = await deleteWorkspace(workspaceId, userId).catch(handleWorkspaceWriteError);
+    try {
+        await deleteWorkspaceVectors(workspace.id);
+    } catch {
+        console.error("Could not remove Pinecone vectors for workspace", workspace.id);
+    }
+    return workspace;
 }

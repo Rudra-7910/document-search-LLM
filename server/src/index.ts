@@ -1,4 +1,7 @@
 import express, { type ErrorRequestHandler } from "express";
+import { serve } from "inngest/express";
+import { inngest } from "./lib/inngest/client.js";
+import { indexSource } from "./lib/inngest/index.js";
 import { auth } from "./lib/auth.js";
 import { toNodeHandler } from "better-auth/node";
 import workspaceRoutes from "./routes/workspace.routes.js";
@@ -24,6 +27,9 @@ const handleJsonError: ErrorRequestHandler = (error, _req, res, next) => {
   next(error);
 };
 app.use(handleJsonError);
+
+// Inngest calls this endpoint to execute and retry background steps.
+app.use("/api/inngest", serve({ client: inngest, functions: [indexSource] }));
 
 // I send everything under /api/workspaces to the workspace router.
 app.use("/api/workspaces", workspaceRoutes);

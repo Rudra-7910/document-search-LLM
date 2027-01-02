@@ -5,12 +5,14 @@ import {
   createSource,
   deleteSource,
   getSource,
+  importPdf,
   importWebsite,
   importYouTube,
   listSources,
 } from "../controllers/sources.controller.js";
 import { requireAuth } from "../middleware/requireauth.js";
 import { requireImportAccess } from "../middleware/requireImportAccess.js";
+import { uploadPdf } from "../middleware/upload.js";
 import { AppError } from "../types/app-errors.js";
 import { asyncHandler } from "../utils/async-handler.js";
 
@@ -27,6 +29,7 @@ sourcesRouter.delete("/:sourceId", asyncHandler(deleteSource));
 // The workspace router already verified the session. Keep its workspaceId.
 export const sourceImportsRouter = Router({ mergeParams: true });
 
+sourceImportsRouter.post("/import/pdf", uploadPdf, requireImportAccess, asyncHandler(importPdf));
 sourceImportsRouter.post("/import/website", requireImportAccess, asyncHandler(importWebsite));
 sourceImportsRouter.post("/import/youtube", requireImportAccess, asyncHandler(importYouTube));
 

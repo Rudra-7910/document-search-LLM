@@ -21,14 +21,18 @@ export function AppHeader({ name }: { name: string }) {
 
   return (
     <header className="border-b bg-white">
-      <div className="page-width flex h-20 items-center justify-between gap-3">
-        <Link href="/workspaces" className="flex">
+      <div className="page-width flex h-[72px] items-center justify-between gap-3">
+        <Link href="/workspaces" className="flex" aria-label="Notebook LLM workspaces">
           <Brand />
         </Link>
-        <div className="flex items-center gap-3">
-          <span className="hidden max-w-48 truncate text-sm font-medium sm:block">{name}</span>
-          <Button variant="outline" onClick={() => logout.mutate()} disabled={logout.isPending}>
-            <LogOut /> {logout.isPending ? "Signing out…" : "Sign out"}
+        <div className="flex items-center gap-2 sm:gap-3">
+          <span title={name} className="grid size-9 place-items-center rounded-full bg-[#e4ddff] text-sm font-bold text-[#413174]">
+            {name.trim().slice(0, 1).toUpperCase()}
+          </span>
+          <span className="hidden max-w-48 truncate text-sm font-semibold sm:block">{name}</span>
+          <span className="mx-1 hidden h-5 border-l sm:block" />
+          <Button variant="ghost" aria-label="Sign out" className="px-2 text-muted-foreground" onClick={() => logout.mutate()} disabled={logout.isPending}>
+            <LogOut /> <span className="hidden sm:inline">{logout.isPending ? "Signing out…" : "Sign out"}</span>
           </Button>
         </div>
       </div>

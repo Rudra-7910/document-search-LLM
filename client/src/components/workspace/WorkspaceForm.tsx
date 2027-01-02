@@ -7,9 +7,9 @@ import { Label } from "@/components/ui/label";
 import { useCreateWorkspace, useUpdateWorkspace } from "@/hooks/useWorkspaces";
 import type { Workspace, WorkspaceInput } from "@/types/workspace";
 
-type Props = { workspace?: Workspace; onClose: () => void };
+type Props = { workspace?: Workspace; onClose: () => void; onSaved: () => void };
 
-export function WorkspaceForm({ workspace, onClose }: Props) {
+export function WorkspaceForm({ workspace, onClose, onSaved }: Props) {
   const create = useCreateWorkspace();
   const update = useUpdateWorkspace(workspace?.id ?? "");
   const save = workspace ? update : create;
@@ -36,12 +36,12 @@ export function WorkspaceForm({ workspace, onClose }: Props) {
   }
 
   function submit(data: WorkspaceInput) {
-    save.mutate({ name: data.name.trim(), slug: data.slug.trim() }, { onSuccess: onClose });
+    save.mutate({ name: data.name.trim(), slug: data.slug.trim() }, { onSuccess: onSaved });
   }
 
   return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent>
+    <Dialog open onOpenChange={() => { if (!save.isPending) onClose(); }}>
+      <DialogContent showCloseButton={!save.isPending}>
         <DialogHeader>
           <DialogTitle>{workspace ? "Edit workspace" : "New workspace"}</DialogTitle>
         </DialogHeader>
@@ -72,7 +72,7 @@ export function WorkspaceForm({ workspace, onClose }: Props) {
           </div>
           {save.error && <ErrorAlert message={save.error.message} />}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" disabled={save.isPending} onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" disabled={save.isPending}>

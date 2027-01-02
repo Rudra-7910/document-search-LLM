@@ -4,15 +4,17 @@ import {
   createSourceForUser,
   deleteSourceForUser,
   getSourceForUser,
+  importPdfSource,
   importWebsiteSource,
   importYouTubeSource,
   listSourcesForUser,
 } from "../services/source.services.js";
 
-import { UnauthorizedError } from "../types/app-errors.js";
+import { AppError, UnauthorizedError } from "../types/app-errors.js";
 import {
   bulkDeleteSourcesSchema,
   createSourceRequestSchema,
+  importPdfSchema,
   importWebsiteSchema,
   importYouTubeSchema,
   sourceIdParamSchema,
@@ -43,6 +45,14 @@ export async function createSource(req: Request, res: Response) {
 }
 
 // The URL supplies the workspace, and the body selects a notebook inside it.
+export async function importPdf(req: Request, res: Response) {
+  const { workspaceId } = workspaceIdParamSchema.parse(req.params);
+  const input = importPdfSchema.parse(req.body);
+  if (!req.file) throw new AppError(400, "Choose a PDF file.");
+  const source = await importPdfSource(workspaceId, getSessionUserId(req), input, req.file);
+  res.status(201).json(source);
+}
+
 export async function importWebsite(req: Request, res: Response) {
   const { workspaceId } = workspaceIdParamSchema.parse(req.params);
   const input = importWebsiteSchema.parse(req.body);

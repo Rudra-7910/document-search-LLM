@@ -17,9 +17,10 @@ const sourceSelect = {
   url: true,
   status: true,
   indexingProgress: true,
+  errorMessage: true,
   createdAt: true,
   updatedAt: true,
-} as const satisfies Prisma.SourceSelect; 
+} as const satisfies Prisma.SourceSelect;
 
 export type SourceRecord = Prisma.SourceGetPayload<{ select: typeof sourceSelect }>;
 
@@ -75,8 +76,12 @@ export async function createSource(
   data: CreateSourceRequest | ImportedSource,
   title: string,
 ) {
-  // Recheck the notebook if it could have been archived during an import.
-  const isImport = "url" in data && "content" in data;
+  let metadata;
+  if (data.type === "YouTube") metadata = { videoId: data.videoId, language: data.language };
+  if (data.type === "URL" && !data.title) metadata = { usePageTitle: true };
+  const file = "file" in data ? data.file : undefined;
+  if (file) metadata = { cloudinaryPublicId: file.publicId };
+
   // Both connections must match, so a notebook from another workspace cannot be used.
   return db.source.create({
     data: {
@@ -86,16 +91,65 @@ export async function createSource(
           id: data.notebookId,
           workspaceId: data.workspaceId,
           deletedAt: null,
-          archivedAt: isImport ? null : undefined,
+          archivedAt: null,
         },
       },
       title,
       type: sourceTypeToPrisma[data.type],
+      status: "INDEXING",
+      stage: "queued",
       url: "url" in data ? data.url : null,
+      sizeBytes: file?.sizeBytes,
+      contentType: file ? "application/pdf" : undefined,
       rawContent: "content" in data ? data.content : null,
+      metadataJson: metadata,
     },
     select: { ...sourceSelect, rawContent: true },
   });
+}
+
+// Jobs can run after a source was deleted or a previous attempt already finished.
+export function getSourceForIndexing(sourceId: string) {
+  return db.source.findFirst({
+    where: { id: sourceId, deletedAt: null, status: "INDEXING" },
+    select: {
+      ...sourceSelect,
+      rawContent: true,
+      metadataJson: true,
+      _count: { select: { chunks: true } },
+    },
+  });
+}
+
+export function recordBatchProgress(sourceId: string, progress: number) {
+  return db.source.updateMany({
+    where: { id: sourceId, deletedAt: null, status: "INDEXING" },
+    data: { indexingProgress: progress },
+  });
+}
+
+export function finishIndexing(sourceId: string) {
+  return db.source.updateMany({
+    where: { id: sourceId, deletedAt: null, status: "INDEXING" },
+    data: { status: "READY", stage: "ready", indexingProgress: 100 },
+  });
+}
+
+export async function isSourceReady(sourceId: string) {
+  const source = await db.source.findFirst({
+    where: { id: sourceId, deletedAt: null, status: "READY" },
+    select: { id: true },
+  });
+  return source !== null;
+}
+
+export async function failIndexing(sourceId: string, errorMessage: string) {
+  const [source] = await db.source.updateManyAndReturn({
+    where: { id: sourceId, deletedAt: null, status: "INDEXING" },
+    data: { status: "ERROR", stage: "failed", errorMessage },
+    select: { workspaceId: true },
+  });
+  return source;
 }
 
 // I mark sources as deleted so they disappear from reads without erasing their data.
@@ -104,10 +158,12 @@ function deletableSources(userId: string) {
 }
 
 export async function deleteSource(userId: string, sourceId: string) {
-  return db.source.updateMany({
+  const [source] = await db.source.updateManyAndReturn({
     where: { id: sourceId, ...deletableSources(userId) },
     data: { deletedAt: new Date() },
+    select: { workspaceId: true },
   });
+  return source;
 }
 
 export async function bulkDeleteSources(userId: string, workspaceId: string, sourceIds: string[]) {

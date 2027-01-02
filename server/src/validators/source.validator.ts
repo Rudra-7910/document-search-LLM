@@ -66,6 +66,10 @@ export const importWebsiteSchema = z.strictObject({
   title: sourceFields.title,
 });
 
+// Multer puts the PDF in req.file, leaving only these fields in req.body.
+export const importPdfSchema = importWebsiteSchema.omit({ url: true });
+export type ImportPdfInput = z.infer<typeof importPdfSchema>;
+
 // Extract the video ID from a validated link, including short and embedded links.
 function getYouTubeVideoId(url: string) {
   const { hostname, pathname, searchParams } = new URL(url);
@@ -107,12 +111,14 @@ export const bulkDeleteSourcesSchema = z.strictObject({
 export type CreateSourceRequest = z.infer<typeof createSourceRequestSchema>;
 export type BulkDeleteSourcesInput = z.infer<typeof bulkDeleteSourcesSchema>;
 
-// Only the server supplies extracted content alongside an imported URL.
-export type ImportedSource = ImportWebsiteInput & {
-  workspaceId: string;
-  type: "URL" | "YouTube";
-  content: string;
-};
+// Keep import options in Postgres so the background job only needs a source ID.
+export type ImportedSource =
+  | (ImportYouTubeInput & { workspaceId: string; type: "YouTube" })
+  | (ImportPdfInput & {
+      workspaceId: string;
+      type: "PDF";
+      file: { publicId: string; sizeBytes: number; name: string };
+    });
 
 // I map the API labels to the enum values Prisma expects when saving a source.
 export const sourceTypeToPrisma = {

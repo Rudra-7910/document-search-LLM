@@ -1,4 +1,4 @@
-export type SourceType = "Text" | "MarkDown" | "URL" | "PDF";
+export type SourceType = "Text" | "MarkDown" | "URL" | "PDF" | "YouTube";
 
 export type SourceInput = {
   notebookId: string;
@@ -6,6 +6,8 @@ export type SourceInput = {
   type: SourceType;
   content?: string;
   url?: string;
+  file?: File;
+  language?: string;
 };
 
 export type Source = {
@@ -14,7 +16,9 @@ export type Source = {
   notebookId: string;
   title: string;
   type: SourceType;
-  status: string;
+  status: "Pending" | "Processing" | "Ready" | "Failed";
+  indexingProgress: number;
+  errorMessage: string | null;
   createdAt: string;
   url: string | null;
   // Only the single-source endpoint includes the original text.
