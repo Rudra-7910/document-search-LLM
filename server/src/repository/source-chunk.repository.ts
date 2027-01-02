@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { AI_POLICY } from "../lib/ai-policy.js";
 import { db } from "../lib/db.js";
-import type { SourceChunk } from "../lib/pinecone.js";
 import type { SourceRecord } from "./source.repository.js";
+
+export type SourceChunk = { text: string; chunkIndex: number; pageNumber?: number };
 
 // Commit the extracted text and its chunks together before embedding starts.
 export async function saveSourceChunks(
@@ -19,8 +20,8 @@ export async function saveSourceChunks(
     textHash: createHash("sha256").update(chunk.text).digest("hex"),
     chunkIndex: chunk.chunkIndex,
     pageNumber: chunk.pageNumber,
-    // The existing column holds the same Pinecone ID on every retry.
-    qdrantPointId: `${source.id}:${chunk.chunkIndex}`,
+    // Use the same Pinecone document ID on every retry.
+    vectorId: `${source.id}:${chunk.chunkIndex}`,
     embeddingModel: AI_POLICY.embedding.model,
   }));
 
@@ -48,7 +49,7 @@ export function getChunkBatch(sourceId: string, offset: number, limit: number) {
       chunks: {
         where: { chunkIndex: { gte: offset, lt: offset + limit } },
         orderBy: { chunkIndex: "asc" },
-        select: { text: true, chunkIndex: true, qdrantPointId: true },
+        select: { vectorId: true, text: true, chunkIndex: true },
       },
     },
   });

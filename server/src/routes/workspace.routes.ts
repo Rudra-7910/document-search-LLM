@@ -7,6 +7,7 @@ import {
 } from "../controllers/workspace.controller.js";
 import { requireAuth } from "../middleware/requireauth.js";
 import { sourceImportsRouter } from "./sources.routes.js";
+import { chatRouter } from "./chat.routes.js";
 
 const router = Router();
 
@@ -15,6 +16,7 @@ router.use(requireAuth);
 
 // The import controllers receive workspaceId from this parent route.
 router.use("/:workspaceId/sources", sourceImportsRouter);
+router.use("/:workspaceId/notebooks/:notebookId/conversations", chatRouter);
 
 router.get("/", getWorkspaces);
 router.post("/", createWorkspace);

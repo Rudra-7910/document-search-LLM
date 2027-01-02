@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, MessagesSquare, Plus, Trash2 } from "lucide-react";
 import { useWorkspaces } from "@/hooks/useWorkspaces";
 import { useBulkDeleteSources, useDeleteSource, useSources } from "@/hooks/useSources";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
@@ -103,9 +103,17 @@ function SourceList({ workspace }: { workspace: Workspace }) {
             {!isOwner && " · Read-only access"}
           </p>
         </div>
-        {canAdd && (
-          <Button size="lg" onClick={() => setAdding(true)}><Plus /> Add source</Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {workspace.notebooks.length > 0 && (
+            <Link href={`/workspaces/${workspace.id}/chat`}
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-violet-200 bg-violet-100 px-4 text-sm font-semibold text-violet-950 hover:bg-violet-200">
+              <MessagesSquare className="size-4" /> Chat
+            </Link>
+          )}
+          {canAdd && (
+            <Button size="lg" onClick={() => setAdding(true)}><Plus /> Add source</Button>
+          )}
+        </div>
       </div>
 
       {isOwner && !canAdd && (

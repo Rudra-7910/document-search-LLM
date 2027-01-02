@@ -51,6 +51,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   memberships   Membership[]
+  conversations Conversation[]
   settings      UserSettings?
 
   @@map("user")
@@ -217,8 +218,8 @@ model SourceChunk {
   startSeconds    Int?
   charOffsetStart Int?
   charOffsetEnd   Int?
-  // This ID links the text in Postgres to its vector in Qdrant.
-  qdrantPointId   String   @unique
+  // Retain the original database column name without a destructive rename.
+  vectorId        String   @unique @map("qdrantPointId")
   embeddingModel  String?
   createdAt       DateTime @default(now())
 
@@ -260,6 +261,8 @@ model IngestionEvent {
 // I group messages into a chat thread inside a notebook.
 model Conversation {
   id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   notebookId  String
@@ -269,6 +272,7 @@ model Conversation {
   updatedAt   DateTime  @updatedAt
   messages    Message[]
 
+  @@index([userId, notebookId, updatedAt])
   @@index([workspaceId, notebookId])
   @@map("conversations")
 }

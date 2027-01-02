@@ -9,10 +9,9 @@ import {
   deleteSourceVectors,
   getPineconeIndex,
   upsertSourceChunks,
-  type SourceChunk,
 } from "../lib/pinecone.js";
 import { getYoutubeTranscript } from "../lib/youtube.js";
-import { getChunkBatch, saveSourceChunks } from "../repository/source-chunk.repository.js";
+import { getChunkBatch, saveSourceChunks, type SourceChunk } from "../repository/source-chunk.repository.js";
 import * as sourceRepository from "../repository/source.repository.js";
 import { AppError } from "../types/app-errors.js";
 import { contentSchema } from "../validators/source.validator.js";
@@ -34,6 +33,9 @@ export async function loadWebsite(url: string) {
     pages: page.pages?.map((item) => item.markdown),
   };
 }
+
+
+//youtube source transcript loading , and using it , as context for indexing and embedding
 
 export async function loadYouTubeTranscript(videoId: string, language?: string) {
   const transcript = await getYoutubeTranscript(videoId, language).catch(() => {
@@ -104,14 +106,9 @@ export async function embedAndIndexSource(sourceId: string, offset: number, tota
   if (!source) return false;
   if (source.chunks.length !== limit) throw new Error("Missing source chunks");
 
-  const batch = source.chunks.map((chunk) => ({
-    text: chunk.text,
-    chunkIndex: chunk.chunkIndex,
-    vectorId: chunk.qdrantPointId,
-  }));
   await getPineconeIndex();
-  const vectors = await embedTexts(batch.map((chunk) => chunk.text));
-  await upsertSourceChunks(source, batch, vectors);
+  const vectors = await embedTexts(source.chunks.map((chunk) => chunk.text));
+  await upsertSourceChunks(source, source.chunks, vectors);
 
   // Reserve 100% for the final ready step.
   const progress = Math.min(99, Math.floor(((offset + limit) / total) * 100));

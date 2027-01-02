@@ -23,6 +23,7 @@ export const AI_POLICY = {
   },
 
   retrieval: {
+    candidates: 24, // Each retriever gets its own shortlist before fusion.
     topK: 5, // Number of matching chunks to include in the chat context.
   },
 } as const;
